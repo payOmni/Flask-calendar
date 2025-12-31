@@ -1,0 +1,52 @@
+I need you to build a complete Python Flask application called "GrandmaReminder". This app will allow me to schedule automated phone calls to an elderly relative to remind them of appointments.
+
+**Context:**
+The user (me) will input a message and a time. The system will wait until that time, then use Twilio to call the target phone number. When the person answers, the system uses Text-to-Speech to read the message.
+
+**Tech Stack Requirements:**
+1.  **Backend:** Python with Flask.
+2.  **Database:** SQLite (using SQLAlchemy) to store reminders.
+3.  **Scheduling:** APScheduler (BackgroundScheduler) to check for due reminders every 60 seconds.
+4.  **Telephony:** Twilio Python Client.
+5.  **Frontend:** HTML/Bootstrap 5 (Simple dashboard).
+
+**Specific Implementation Steps:**
+
+1.  **Database Model (`models.py`):**
+    Create a class `Reminder` with:
+    * `id` (Integer, PK)
+    * `body` (String: The message to speak)
+    * `remind_time` (DateTime: When to call)
+    * `status` (String: default "Pending", options: "Calling", "Completed", "Failed", "No Answer")
+    * `twilio_call_sid` (String: To track the call)
+
+2.  **The Scheduler Logic:**
+    * Initialize `BackgroundScheduler`.
+    * Create a function `check_reminders()` that queries the DB for reminders where `remind_time <= now` AND `status == 'Pending'`.
+    * Loop through them and trigger the `Phone()` function for each.
+
+3.  **Twilio Integration (`utils.py`):**
+    * Create a `Phone(reminder_id, body)` function.
+    * It should initialize the Twilio Client using `os.environ` variables.
+    * Make a call to `os.environ['GRANDMA_NUMBER']`.
+    * **Crucial:** The `url` parameter for the call must point to my Flask route `/voice/<reminder_id>`. This tells Twilio what to say when she answers.
+    * Update the database status to "Calling" and save the `call.sid`.
+
+4.  **Flask Routes (`main.py`):**
+    * `/` (GET): Render dashboard showing all upcoming and past reminders with their status.
+    * `/add` (POST): Accept Date, Time, and Message to create a new reminder.
+    * `/delete/<id>` (POST): Delete a reminder.
+    * `/voice/<id>` (POST): This is the webhook for Twilio. When hit, query the reminder by ID and return TwiML using the `<Say>` verb. **Repeat the message 3 times** with a pause in between so she hears it clearly.
+    * `/status_callback` (POST): Handle Twilio status updates (answered, busy, failed) and update the database `status` column.
+
+5.  **Frontend (`templates/index.html`):**
+    * A clean Bootstrap table listing reminders.
+    * Color-code the status (e.g., Green for Completed, Yellow for Pending, Red for Failed).
+    * A simple form to add new reminders.
+
+**Configuration:**
+* Use `os.environ.get()` for all keys: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `GRANDMA_NUMBER`.
+* Create a `requirements.txt` file immediately.
+* Ensure the time inputs on the frontend handle local time correctly (assume user is inputting local time, convert to system time if needed).
+
+Please generate all the necessary files and code.
